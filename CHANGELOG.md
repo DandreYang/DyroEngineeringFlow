@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.22 - 2026-12-20
 
 - 新增 `dyro env push`：环境配置了 `push_branch`（如 `deploy/{line}`）时，把开发线持有的仓库推到该分支来触发部署，并记下推送版本。只推本线持有的仓库，不强推，不改开发线自己的上游和远端锚点。
 - 新增 `dyro env probe`：只读。运行 `[environments.<id>.probes.<仓库>]` 配置的命令，从输出中取出提交号，和推送版本（或登记版本）比较。命令输出原文不显示也不保存。可选的 `deploying` 命令用来标记环境正在部署。
