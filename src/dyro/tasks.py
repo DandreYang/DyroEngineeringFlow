@@ -3039,6 +3039,11 @@ def _prepare_merge(
         ).stdout.strip()
         plans.append(MergePlan(repo_id, target, task_heads[repo_id], original_head))
     if push:
+        from .env import require_push_lease
+
+        require_push_lease(
+            config, line_id=line.id, pushes={plan.repository: line.branch for plan in plans}
+        )
         for plan in plans:
             require_ok(
                 git(

@@ -558,6 +558,8 @@ dyro --dry-run task run API-101
 | `line create/list` | 创建、登记和查看功能开发线。 |
 | `hotfix create` | 从显式生产基线创建 Hotfix 开发线。 |
 | `changeset create/list/verify` | 固化并核验一次多仓交付所包含的干净、精确 Git 提交组合。 |
+| `coord set/show/ask/decide/decisions/quota/spend/settle/void/balance/brief` | 可选的工作区协调记录：当前协调人、用户裁决（逐字原话与记录人的理解分开）、周额度与花费、定时汇总素材。Dyro 只记录声明，不验证身份，也拦不住绕过 Dyro 的花费。 |
+| `env status/claim/release` | 可选的共享环境租约，在 `[environments.<id>]` 声明。开发线没有租约时，Dyro 拒绝自己推送会触发部署的分支；其他仓库停在别的线的版本时给出提示。 |
 | `objective list/status/explain/tick/attention/plan` | 查看已接受的 Objective 与换工具开场白。写操作在 `objective apply`。 |
 | `proof list/show/verify/export/verify-bundle` | 重绑交付 Proof。`verify` 重绑当前工作区；`verify-bundle` 只核便携完整性。`live` 不是 merge。 |
 | `config get/set` / `agent list/add/test/discover` / `tool list/install/default/pin` / `open` | 安全管理策略、adapter、工具发现与个人启动偏好，或在正确开发线启动 Agent。 |

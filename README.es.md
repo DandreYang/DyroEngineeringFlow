@@ -477,6 +477,8 @@ dyro --dry-run task run API-101
 | `line create/list` | Crear, registrar e inspeccionar líneas de feature. |
 | `hotfix create` | Crear una línea hotfix desde una base de producción explícita. |
 | `changeset create/list/verify` | Fijar y verificar los HEAD Git limpios exactos de una entrega multi-repo. |
+| `coord set/show/ask/decide/decisions/quota/spend/settle/void/balance/brief` | Registro opcional de coordinación: coordinador actual, decisiones del usuario (palabras literales e interpretación por separado), cuotas semanales y gastos, y datos para un resumen periódico. Dyro registra declaraciones; no verifica identidad ni bloquea gastos fuera de Dyro. |
+| `env status/claim/release` | Arrendamientos opcionales de entornos compartidos declarados en `[environments.<id>]`. Dyro rechaza sus propios push de ramas de disparo sin arrendamiento y avisa si otros repositorios siguen en la versión de otra línea. |
 | `config get/set` / `agent list/add/test` / `open` | Gestionar política y adaptadores, validar ejecutables o abrir un agente en la línea correcta. |
 | `task create/list/board/status/next/graph/explain/attempts/binding` | Manifiestos y estado, grafo, planificación, provenance y enlace exacto de revisión. |
 | `task run/answer/gates/review/signoff` | Ejecutar tareas, responder, gates, revisión independiente y sign-off externo si aplica. |
