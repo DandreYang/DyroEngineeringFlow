@@ -478,7 +478,7 @@ dyro --dry-run task run API-101
 | `hotfix create` | Hotfix-Linie von expliziter Produktions-Base. |
 | `changeset create/list/verify` | Exakte saubere Git-HEADs einer Multi-Repo-Delivery pinnen und prüfen. |
 | `coord set/show/ask/decide/decisions/quota/spend/settle/void/balance/brief` | Optionales Koordinationsprotokoll: aktueller Koordinator, Nutzerentscheidungen (Wortlaut und Lesart getrennt), Wochenbudgets und Ausgaben, Fakten für eine periodische Zusammenfassung. Dyro protokolliert Angaben; es prüft keine Identität und blockiert keine Ausgaben außerhalb von Dyro. |
-| `env status/claim/release` | Optionale Leases für gemeinsame Umgebungen unter `[environments.<id>]`. Dyro verweigert eigene Pushes eines Trigger-Branches ohne Lease und warnt, wenn andere Repos auf der Version einer anderen Linie bleiben. |
+| `env status/claim/release/push/probe` | Optionale Leases für gemeinsame Umgebungen unter `[environments.<id>]`. Dyro verweigert eigene Pushes eines Trigger-Branches ohne Lease und warnt, wenn andere Repos auf der Version einer anderen Linie bleiben. `push` schiebt gehaltene Repos auf den konfigurierten `push_branch`; `probe` liest den deployten Commit mit konfigurierten Befehlen zurück. |
 | `config get/set` / `agent list/add/test` / `open` | Policy und Adapter sicher verwalten, Executable prüfen oder Agent in der richtigen Line öffnen. |
 | `task create/list/board/status/next/graph/explain/attempts/binding` | Task-Manifeste und -Status, Graph, Scheduling, Provenance und exakte Review-Bindung. |
 | `task run/answer/gates/review/signoff` | Tasks ausführen, Fragen klären, Gates, unabhängiges Review und externes Sign-off bei Bedarf. |

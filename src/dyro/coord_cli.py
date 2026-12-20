@@ -97,8 +97,9 @@ def _env_text(items: list[dict[str, object]]) -> str:
             if slot is None:
                 parts.append(f"  {entry['repository']}：{state}，当前版本未知")
                 continue
+            pushed = f" · 推送版本 {str(slot['pushed_commit'])[:10]}" if slot.get("pushed_commit") else ""
             parts.append(
-                f"  {entry['repository']}：{state} · {slot['line']} 登记版本 {str(slot['claimed_commit'])[:10]}"
+                f"  {entry['repository']}：{state} · {slot['line']} 登记版本 {str(slot['claimed_commit'])[:10]}{pushed}"
                 f" · {slot['since']} 至 {slot['until']} · {slot['purpose']}"
             )
             if slot.get("config_change"):
@@ -371,7 +372,7 @@ def cmd_env_claim(args: argparse.Namespace) -> None:
     if record["took_over"]:
         lines.append("接管了：" + "、".join(record["took_over"]))
     for item in record["mixed"]:
-        lines.append(f"注意：{item['repository']} 最后由 {item['line']} 登记（版本 {str(item['claimed_commit'])[:10]}）")
+        lines.append(f"注意：{item['repository']} 最后由 {item['line']} 登记（版本 {str(item['version'])[:10]}）")
     if record["unclaimed"]:
         lines.append("这些仓库从未登记，当前版本未知：" + "、".join(record["unclaimed"]))
     _emit(args, "env_claim", record, "\n".join(lines))
@@ -383,6 +384,44 @@ def cmd_env_release(args: argparse.Namespace) -> None:
         config, args.env, line=args.line, repositories=_split(args.repos), by=args.by, dry_run=args.dry_run
     )
     _emit(args, "env_release", record, f"{record['line']} 已释放 {record['env']}：{'、'.join(record['repos'])}")
+
+
+def cmd_env_push(args: argparse.Namespace) -> None:
+    config = _context(args, "推送到共享环境")
+    record = env.push(
+        config, args.env, line=args.line, repositories=_split(args.repos), by=args.by, dry_run=args.dry_run
+    )
+    commits = dict(record["commits"])
+    detail = "、".join(f"{repo} {str(commits[repo])[:10]}" if repo in commits else str(repo) for repo in record["repos"])
+    text = f"{record['line']} → {record['branch']}：{detail}"
+    if record["skipped"]:
+        text += "\n未推送（没有独立 worktree）：" + "、".join(record["skipped"])
+    _emit(args, "env_push", record, text)
+
+
+_PROBE_TEXT = {
+    "match": "一致",
+    "mismatch": "不一致",
+    "untracked": "未登记过，无从比较",
+    "unknown": "读不到",
+    "no_probe": "未配置探测",
+}
+
+
+def cmd_env_probe(args: argparse.Namespace) -> None:
+    config = _context(args)
+    report = env.probe(config, args.env, repositories=_split(args.repos))
+    parts = [f"共享环境 {report['env']}" + {"yes": "（正在部署）", "unknown": "（是否在部署：未知）"}.get(str(report["deploying"]), "")]
+    for item in report["repositories"]:
+        line = f"  {item['repository']}：{_PROBE_TEXT[str(item['result'])]}"
+        if item["deployed"]:
+            line += f" · 环境里 {item['deployed']}"
+        if item["expected"]:
+            line += f" · {item['line']} 应为 {str(item['expected'])[:10]}"
+        if item["reason"]:
+            line += f" · {item['reason']}"
+        parts.append(line)
+    _emit(args, "env_probe", report, "\n".join(parts))
 
 
 def register_env(sub: argparse._SubParsersAction) -> None:
@@ -413,3 +452,16 @@ def register_env(sub: argparse._SubParsersAction) -> None:
     item.add_argument("--repos", action="append", help="只释放这些仓库，逗号分隔；默认本线持有的全部")
     _write_args(item)
     item.set_defaults(func=cmd_env_release)
+
+    item = commands.add_parser("push", help="把开发线推到环境的 push_branch 触发部署；只推本线持有的仓库")
+    item.add_argument("env")
+    item.add_argument("--line", required=True)
+    item.add_argument("--repos", action="append", help="只推这些仓库，逗号分隔；默认本线持有的全部")
+    _write_args(item)
+    item.set_defaults(func=cmd_env_push)
+
+    item = commands.add_parser("probe", help="读回环境里实际运行的版本，和租约登记的版本比较；只读")
+    item.add_argument("env")
+    item.add_argument("--repos", action="append", help="只读这些仓库，逗号分隔")
+    item.add_argument("--format", choices=("text", "json"), default="text")
+    item.set_defaults(func=cmd_env_probe)

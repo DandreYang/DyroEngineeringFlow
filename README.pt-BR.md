@@ -478,7 +478,7 @@ dyro --dry-run task run API-101
 | `hotfix create` | Criar linha hotfix a partir de base de produção explícita. |
 | `changeset create/list/verify` | Fixar e verificar HEADs Git limpos exatos de uma entrega multi-repo. |
 | `coord set/show/ask/decide/decisions/quota/spend/settle/void/balance/brief` | Registro opcional de coordenação: coordenador atual, decisões do usuário (palavras literais e interpretação separadas), cotas semanais e gastos, e fatos para um resumo periódico. O Dyro registra declarações; não verifica identidade nem bloqueia gastos fora do Dyro. |
-| `env status/claim/release` | Concessões opcionais de ambientes compartilhados declarados em `[environments.<id>]`. O Dyro recusa seus próprios push de branches de disparo sem concessão e avisa quando outros repositórios ficam na versão de outra linha. |
+| `env status/claim/release/push/probe` | Concessões opcionais de ambientes compartilhados declarados em `[environments.<id>]`. O Dyro recusa seus próprios push de branches de disparo sem concessão e avisa quando outros repositórios ficam na versão de outra linha. `push` envia os repositórios concedidos para a `push_branch` configurada; `probe` lê de volta o commit implantado com comandos configurados. |
 | `config get/set` / `agent list/add/test` / `open` | Gerir política e adaptadores, validar executável ou abrir agente na linha correta. |
 | `task create/list/board/status/next/graph/explain/attempts/binding` | Manifestos e estado, grafo, agendamento, provenance e vínculo exato de revisão. |
 | `task run/answer/gates/review/signoff` | Executar tarefas, responder, gates, revisão independente e sign-off externo se necessário. |

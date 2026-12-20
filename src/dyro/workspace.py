@@ -8,7 +8,7 @@ import re
 import shlex
 import shutil
 import stat
-from typing import Iterable, Mapping
+from typing import Callable, Iterable, Mapping
 
 from .config import Config, external_security_errors, validate_id
 from .env import require_push_lease
@@ -1316,7 +1316,13 @@ def record_remote_anchor(
 
 
 def push_line(
-    config: Config, line_id: str, *, dry_run: bool = False
+    config: Config,
+    line_id: str,
+    *,
+    dry_run: bool = False,
+    repositories: Iterable[str] | None = None,
+    branch: str = "",
+    on_pushed: Callable[[dict[str, str]], None] | None = None,
 ) -> tuple[Line, list[str], list[str]]:
     """Push one line branch to origin and record linked-worktree anchors.
 
@@ -1324,6 +1330,11 @@ def push_line(
     preflighted before any push. Repositories are not atomic: a later failure
     keeps anchors already recorded. Anchor-reference repositories are skipped.
     Only committed history is pushed.
+
+    ``branch`` pushes the line's commits to another remote branch instead
+    (``env push``): no upstream, no remote anchor.  ``on_pushed`` gets
+    ``{repository: commit}`` for what was pushed, still under the locks and
+    also when a later repository fails.
     """
     _require_push_allowed(config, push=True)
     with exclusive_lock(
@@ -1332,71 +1343,84 @@ def push_line(
     ):
         line = get_line(config, line_id)
         require_no_unfinished_op(config, line.id)
-        linked = [r for r in line.repositories if line.storage_for(r) == "linked-worktree"]
-        skipped = [r for r in line.repositories if r not in linked]
+        selected = line.repositories if repositories is None else tuple(repositories)
+        outside = [r for r in selected if r not in line.repositories]
+        if outside:
+            raise DyroError(f"开发线 {line.id} 不含这些仓库：{', '.join(outside)}")
+        linked = [r for r in selected if line.storage_for(r) == "linked-worktree"]
+        skipped = [r for r in selected if r not in linked]
         if not linked:
             raise DyroError(f"开发线 {line.id} 没有可推送的 linked-worktree 仓库")
+        dest = f"refs/heads/{branch or line.branch}"
         with anchor_locks(config, linked):
             _require_line_worktrees(
                 config, line, clean=False, label="开发线", repositories=linked
             )
             require_push_lease(
-                config, line_id=line.id, pushes={repo_id: line.branch for repo_id in linked}
+                config, line_id=line.id, pushes={repo_id: branch or line.branch for repo_id in linked}
             )
             for repo_id in linked:
                 path = line_repository_path(config, line, repo_id)
                 if _git_in_progress(path):
                     raise DyroError(f"{repo_id} 有进行中的 Git 操作，拒绝推送")
                 require_ok(
-                    git(path, "push", "--dry-run", "origin", f"refs/heads/{line.branch}:refs/heads/{line.branch}"),
+                    git(path, "push", "--dry-run", "origin", f"refs/heads/{line.branch}:{dest}"),
                     f"预检推送 {repo_id}",
                 )
             if dry_run:
                 return line, [], skipped
             pushed: list[str] = []
-            for repo_id in linked:
-                path = line_repository_path(config, line, repo_id)
-                branch_ref = f"refs/heads/{line.branch}"
-                tip = require_ok(
-                    git_read(path, "rev-parse", "--verify", branch_ref), f"读取 {repo_id} 分支"
-                ).stdout.strip()
-                # Explicit same-name refspec: push.default=upstream must not redirect
-                # the destination. Never --force, --force-with-lease, or a "+" refspec.
-                result = git(path, "push", "-u", "origin", f"{branch_ref}:{branch_ref}")
-                if result.code != 0:
-                    _line_ledger(
-                        config,
-                        line.id,
-                        "line_push_failed",
-                        repository=repo_id,
-                        branch=line.branch,
-                        pushed_repositories=pushed,
-                        error=result.stdout.strip(),
-                    )
-                    raise DyroError(
-                        f"推送 {repo_id} 失败；已推送仓库：{', '.join(pushed) or '-'}"
-                        f"\n{result.stdout.strip()}"
-                    )
-                pushed.append(repo_id)
-                try:
-                    # Anchor the branch tip Git pushed, not HEAD (the worktree may
-                    # have moved) and not the tracking ref (a narrow fetch refspec
-                    # leaves it stale). A tip that moved during push is ambiguous.
-                    after = require_ok(
+            tips: dict[str, str] = {}
+            try:
+                for repo_id in linked:
+                    path = line_repository_path(config, line, repo_id)
+                    branch_ref = f"refs/heads/{line.branch}"
+                    tip = require_ok(
                         git_read(path, "rev-parse", "--verify", branch_ref), f"读取 {repo_id} 分支"
                     ).stdout.strip()
-                    if after != tip:
-                        raise DyroError(f"推送期间 {line.branch} 从 {tip[:12]} 移动到 {after[:12]}")
-                    line = record_remote_anchor(config, line, repo_id, path, sha=tip)
-                    _line_ledger(
-                        config, line.id, "line_push",
-                        repository=repo_id, branch=line.branch, head=tip,
-                    )
-                except Exception as exc:
-                    raise DyroError(
-                        f"推送 {repo_id} 已发生，但远端锚点或 ledger 未记录完整：{exc}；"
-                        f"已推送仓库：{', '.join(pushed)}"
-                    ) from exc
+                    # Explicit same-name refspec: push.default=upstream must not redirect
+                    # the destination. Never --force, --force-with-lease, or a "+" refspec.
+                    upstream = () if branch else ("-u",)
+                    result = git(path, "push", *upstream, "origin", f"{branch_ref}:{dest}")
+                    if result.code != 0:
+                        _line_ledger(
+                            config,
+                            line.id,
+                            "line_push_failed",
+                            repository=repo_id,
+                            branch=branch or line.branch,
+                            pushed_repositories=pushed,
+                            error=result.stdout.strip(),
+                        )
+                        raise DyroError(
+                            f"推送 {repo_id} 失败；已推送仓库：{', '.join(pushed) or '-'}"
+                            f"\n{result.stdout.strip()}"
+                        )
+                    pushed.append(repo_id)
+                    tips[repo_id] = tip
+                    try:
+                        # Anchor the branch tip Git pushed, not HEAD (the worktree may
+                        # have moved) and not the tracking ref (a narrow fetch refspec
+                        # leaves it stale). A tip that moved during push is ambiguous.
+                        after = require_ok(
+                            git_read(path, "rev-parse", "--verify", branch_ref), f"读取 {repo_id} 分支"
+                        ).stdout.strip()
+                        if after != tip:
+                            raise DyroError(f"推送期间 {line.branch} 从 {tip[:12]} 移动到 {after[:12]}")
+                        if not branch:
+                            line = record_remote_anchor(config, line, repo_id, path, sha=tip)
+                        _line_ledger(
+                            config, line.id, "env_push" if branch else "line_push",
+                            repository=repo_id, branch=branch or line.branch, head=tip,
+                        )
+                    except Exception as exc:
+                        raise DyroError(
+                            f"推送 {repo_id} 已发生，但远端锚点或 ledger 未记录完整：{exc}；"
+                            f"已推送仓库：{', '.join(pushed)}"
+                        ) from exc
+            finally:
+                if on_pushed is not None and tips:
+                    on_pushed(dict(tips))
             return line, pushed, skipped
 
 def merge_line(

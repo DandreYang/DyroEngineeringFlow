@@ -478,7 +478,7 @@ dyro --dry-run task run API-101
 | `hotfix create` | Создать hotfix-линию от явной production base. |
 | `changeset create/list/verify` | Зафиксировать и проверить точные чистые Git HEAD multi-repo поставки. |
 | `coord set/show/ask/decide/decisions/quota/spend/settle/void/balance/brief` | Необязательный журнал координации: текущий координатор, решения пользователя (дословные слова и толкование раздельно), недельные лимиты и расходы, факты для периодической сводки. Dyro записывает заявления; он не проверяет личность и не блокирует расходы вне Dyro. |
-| `env status/claim/release` | Необязательная аренда общих окружений, объявленных в `[environments.<id>]`. Dyro отклоняет свои push триггерной ветки без аренды и предупреждает, если другие репозитории остаются на версии другой линии. |
+| `env status/claim/release/push/probe` | Необязательная аренда общих окружений, объявленных в `[environments.<id>]`. Dyro отклоняет свои push триггерной ветки без аренды и предупреждает, если другие репозитории остаются на версии другой линии. `push` отправляет арендованные репозитории в настроенную `push_branch`; `probe` считывает развёрнутый коммит настроенными командами. |
 | `config get/set` / `agent list/add/test` / `open` | Безопасно управлять политикой и адаптерами, проверить executable или открыть агента на нужной линии. |
 | `task create/list/board/status/next/graph/explain/attempts/binding` | Манифесты и состояние, граф, scheduling, provenance и точная привязка review. |
 | `task run/answer/gates/review/signoff` | Запуск задач, ответы, gates, независимый review и external sign-off при необходимости. |

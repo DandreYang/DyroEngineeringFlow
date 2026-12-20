@@ -59,6 +59,22 @@ class Environment:
     id: str
     repositories: tuple[str, ...]
     triggers: tuple[str, ...]
+    # ``env push`` target, e.g. "deploy/{line}"; empty disables env push.
+    push_branch: str = ""
+    # argv whose exit code 0 means a deployment is running right now.
+    deploying: tuple[str, ...] = ()
+    probes: dict[str, Probe] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Probe:
+    """Read back what one repository runs: ``argv`` prints it, ``commit`` (a
+    regex; group 1 if present) picks the commit prefix out of the output.
+    The default accepts only output that is a bare commit, so a container id
+    or digest elsewhere in the output is never mistaken for one."""
+
+    argv: tuple[str, ...]
+    commit: str = r"(?i)\A\s*([0-9a-f]{7,40})\s*\Z"
 
 
 @dataclass(frozen=True)
@@ -385,10 +401,36 @@ def _parse_config(workspace: Path, profile_bytes: bytes) -> Config:
             raise ValidationError(
                 f"environments.{env_id}.repositories 含未配置的仓库：{', '.join(unknown)}"
             )
+        label = f"environments.{env_id}"
+        push_branch = entry.get("push_branch", "")
+        if not isinstance(push_branch, str) or (
+            push_branch and (push_branch.count("{line}") != 1 or "{" in push_branch.replace("{line}", ""))
+        ):
+            raise ValidationError(f"{label}.push_branch 必须恰好含一个 {{line}}，例如 deploy/{{line}}")
+        deploying = entry.get("deploying")
+        probes_raw = entry.get("probes", {})
+        if not isinstance(probes_raw, dict):
+            raise ValidationError(f"{label}.probes 必须是表")
+        probes: dict[str, Probe] = {}
+        for repo_id, probe in probes_raw.items():
+            if repo_id not in env_repos:
+                raise ValidationError(f"{label}.probes.{repo_id} 不是该环境的仓库")
+            if not isinstance(probe, dict):
+                raise ValidationError(f"{label}.probes.{repo_id} 必须是表")
+            pattern = probe.get("commit", Probe.commit)
+            try:
+                if not isinstance(pattern, str) or re.compile(pattern).groups > 1:
+                    raise re.error("")
+            except re.error:
+                raise ValidationError(f"{label}.probes.{repo_id}.commit 必须是最多一个分组的正则") from None
+            probes[repo_id] = Probe(_argv(probe.get("argv"), f"{label}.probes.{repo_id}.argv"), pattern)
         environments[env_id] = Environment(
             env_id,
             env_repos,
-            _string_list(entry.get("triggers"), f"environments.{env_id}.triggers"),
+            _string_list(entry.get("triggers"), f"{label}.triggers"),
+            push_branch,
+            () if deploying is None else _argv(deploying, f"{label}.deploying"),
+            probes,
         )
 
     coord_timezone = table("coord").get("timezone", "")
