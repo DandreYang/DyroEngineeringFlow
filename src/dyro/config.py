@@ -49,6 +49,19 @@ class Adapter:
 
 
 @dataclass(frozen=True)
+class Environment:
+    """A shared deployment environment that several lines take turns using.
+
+    ``triggers`` are fnmatch patterns: pushing a matching branch of one of
+    ``repositories`` deploys it to this environment.
+    """
+
+    id: str
+    repositories: tuple[str, ...]
+    triggers: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Policy:
     default_base: str = "main"
     task_branch_prefix: str = "task/"
@@ -75,6 +88,8 @@ class Config:
     recommended_tool: str = ""
     capabilities: dict[str, object] = field(default_factory=dict)
     max_provider_usage: int | None = None
+    environments: dict[str, Environment] = field(default_factory=dict)
+    coord_timezone: str = ""
 
     @property
     def task_specs_dir(self) -> Path:
@@ -170,6 +185,16 @@ def _argv(value: Any, label: str) -> tuple[str, ...]:
             f"{label} 必须是非空字符串数组（argv），不接受 shell 字符串"
         )
     return tuple(value)
+
+
+def _string_list(value: Any, label: str) -> tuple[str, ...]:
+    if (
+        not isinstance(value, list)
+        or not value
+        or not all(isinstance(x, str) and x.strip() for x in value)
+    ):
+        raise ValidationError(f"{label} 必须是非空字符串数组")
+    return tuple(dict.fromkeys(x.strip() for x in value))
 
 
 def _relative(value: str, label: str) -> str:
@@ -349,6 +374,34 @@ def _parse_config(workspace: Path, profile_bytes: bytes) -> Config:
             f"adapters.{adapter_id}.launch",
         )
         adapters[adapter_id] = Adapter(adapter_id, launch, read, write)
+    environments: dict[str, Environment] = {}
+    for env_id, entry in table("environments").items():
+        validate_id(env_id, "environment id")
+        if not isinstance(entry, dict):
+            raise ValidationError(f"environments.{env_id} 必须是表")
+        env_repos = _string_list(entry.get("repositories"), f"environments.{env_id}.repositories")
+        unknown = [repo for repo in env_repos if repo not in repositories]
+        if unknown:
+            raise ValidationError(
+                f"environments.{env_id}.repositories 含未配置的仓库：{', '.join(unknown)}"
+            )
+        environments[env_id] = Environment(
+            env_id,
+            env_repos,
+            _string_list(entry.get("triggers"), f"environments.{env_id}.triggers"),
+        )
+
+    coord_timezone = table("coord").get("timezone", "")
+    if not isinstance(coord_timezone, str):
+        raise ValidationError("coord.timezone 必须是 IANA 时区名，例如 Asia/Shanghai")
+    if coord_timezone:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(coord_timezone)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValidationError(f"coord.timezone 不是可用的时区：{coord_timezone!r}") from exc
+
     from .capability.cards import merge_capability_plane, parse_capability_tables
 
     cards = parse_capability_tables(raw.get("capabilities"))
@@ -363,6 +416,8 @@ def _parse_config(workspace: Path, profile_bytes: bytes) -> Config:
         recommended_tool,
         cards,
         max_provider_usage,
+        environments,
+        coord_timezone,
     )
 
 

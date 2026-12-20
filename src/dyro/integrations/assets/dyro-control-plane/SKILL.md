@@ -18,11 +18,9 @@ When the request already supplies a workspace alias, skip global discovery and u
 - One safe next step: `dyro --workspace <alias> next --format json`. If `briefing` is present, that is the switch-tool opening. `briefing.command` is a read (`tick`, `attention`, `explain`, or `list`), not a mutation, and not a resume of another harness conversation.
 - Lines or hotfixes: `dyro --workspace <alias> line list [--kind line|hotfix] --format json`. Observe `parent` from that JSON. Do not run `line spawn`, `line merge`, or `line sync` unless `/dyro-line-family` already completed preflight this turn for an explicit spawn|merge|sync ask — then do not block the matching `line … --yes`; line-family is the writer. Default forbid when line-family is not the active ask.
 - Family unread: `dyro --workspace <alias> line inbox --unacked --format json`. Report Observed as returned. User action must not invent `line post`, `line ack`, or merge.
+- Opt-in coordination: before line work read `dyro --workspace <alias> coord show --line <line> --format json`; leases: `env status --format json`
 - Change Sets: `dyro --workspace <alias> changeset list --format json` or `dyro --workspace <alias> changeset verify <id> --format json`
-- Installed control-plane Skill health: `dyro integration status skill --format json`
-- Installed executor Skill health: `dyro integration status executor --format json`
-- Installed board Skill health: `dyro integration status board --format json`
-- Installed dispatch Skill health: `dyro integration status dispatch --format json`
+- Skill seat health: `dyro integration status skill --format json`; same for `integration status executor --format json`, `integration status board --format json`, `integration status dispatch --format json`
 - Objective inventory or facts: `dyro --workspace <alias> objective list --format json` or `dyro --workspace <alias> objective status <id> --format json`
 - Objective explanation: `dyro --workspace <alias> objective explain <id> --format json`. JSON may include `briefing` (human matter plus one read-only command).
 - Objective blockers or human attention: `dyro --workspace <alias> objective attention <id> --format json`

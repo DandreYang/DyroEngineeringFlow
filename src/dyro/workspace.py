@@ -11,6 +11,7 @@ import stat
 from typing import Iterable, Mapping
 
 from .config import Config, external_security_errors, validate_id
+from .env import require_push_lease
 from .errors import DyroError, ValidationError
 from .line_ops import (
     TERMINAL_PHASES,
@@ -1051,6 +1052,9 @@ def _prepare_line_merge_plans(
         ).stdout.strip()
         plans.append(_LineMergePlan(repo_id, target_path, source_head, original_head))
     if push:
+        require_push_lease(
+            config, line_id=target.id, pushes={plan.repository: target.branch for plan in plans}
+        )
         for plan in plans:
             require_ok(
                 git(
@@ -1335,6 +1339,9 @@ def push_line(
         with anchor_locks(config, linked):
             _require_line_worktrees(
                 config, line, clean=False, label="开发线", repositories=linked
+            )
+            require_push_lease(
+                config, line_id=line.id, pushes={repo_id: line.branch for repo_id in linked}
             )
             for repo_id in linked:
                 path = line_repository_path(config, line, repo_id)
@@ -2133,6 +2140,11 @@ def _run_journaled_line_merge(
                 config, target_paths=paths, source=source, repositories=repos
             )
             if push:
+                require_push_lease(
+                    config,
+                    line_id=lock_line_id,
+                    pushes={plan.repository: branches[plan.repository] for plan in plans},
+                )
                 for plan in plans:
                     branch = branches[plan.repository]
                     require_ok(

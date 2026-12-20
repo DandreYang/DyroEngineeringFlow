@@ -796,6 +796,8 @@ def _control_plane_command(args: argparse.Namespace) -> str:
         "image_command",
         "line_command",
         "changeset_command",
+        "coord_command",
+        "env_command",
         "objective_command",
         "objective_scope_command",
     ):
@@ -822,6 +824,8 @@ def _control_plane_error_code(
     command = getattr(args, "command", "")
     return {
         "changeset": "CHANGESET_UNAVAILABLE",
+        "coord": "COORD_UNAVAILABLE",
+        "env": "ENV_UNAVAILABLE",
         "doctor": "WORKSPACE_UNHEALTHY",
         "image": "SIDECAR_UNREADABLE",
         "integration": "INTEGRATION_UNAVAILABLE",
@@ -5820,6 +5824,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--format", choices=("text", "json"), default="text"
     )
     changeset_verify.set_defaults(func=cmd_changeset_verify)
+
+    from .coord_cli import register as register_coord, register_env
+
+    register_coord(sub)
+    register_env(sub)
 
     review = sub.add_parser("review", help="开发线增量审查靶区提取与门禁核验")
     review_sub = review.add_subparsers(dest="review_command", required=True)

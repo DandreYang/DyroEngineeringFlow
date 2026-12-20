@@ -620,6 +620,8 @@ dyro --dry-run task run API-101
 | `line create/list` | Create, register, and inspect feature development lines. |
 | `hotfix create` | Create a hotfix line from an explicit production base. |
 | `changeset create/list/verify` | Pin and verify the exact clean Git heads that make up a multi-repository delivery. |
+| `coord set/show/ask/decide/decisions/quota/spend/settle/void/balance/brief` | Opt-in workspace coordination log: current coordinator, user rulings (verbatim words and the recorder's reading kept apart), weekly quotas and spends, and facts for a periodic summary. Dyro records claims; it does not verify identity or block spending outside Dyro. |
+| `env status/claim/release` | Opt-in shared-environment leases declared under `[environments.<id>]`. Dyro refuses its own pushes of a trigger branch unless the line holds the lease, and warns when other repositories stay on another line's version. |
 | `objective list/status/explain/tick/attention/plan` | Inspect accepted Objectives and the switch-tool briefing. Mutations stay on `objective apply`. |
 | `proof list/show/verify/export/verify-bundle` | Rebind delivery Proof. `verify` rebinds the workspace; `verify-bundle` checks portable integrity only. `live` is not merge. |
 | `config get/set` / `agent list/add/test/discover` / `tool list/install/default/pin` / `open` | Safely manage policy, adapters, tool discovery and personal launch preferences, or open an agent in the correct line. |

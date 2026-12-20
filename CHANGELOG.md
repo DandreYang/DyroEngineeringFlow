@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+对使用者的影响：新增两组可选命令。没有用到的工作区行为不变。旧版客户端读到新的 `coord` 事件时会把它显示成已隐藏的事件，不会报错。
+
+- 新增 `dyro coord`：工作区级协调记录，存在 `.dyro/coord/`，只追加不修改，改错用 `void` 作废。
+  - `coord set/show`：登记和查看当前协调人，换人只改这一处。`show --line <线>` 是开工必读：本线待定事项、最近裁决、本周余额、共享环境由谁持有。
+  - `coord ask/decide/decisions`：登记待用户定的事，以及用户的裁决。逐字原话、说话的窗口、记录人的理解分开存。`--prod` 标记生产动作批准。
+  - `coord quota/spend/settle/balance`：每周（周一到周日）的额度、每一笔花费和余额。超出余额或没有额度时拒绝登记。
+  - `coord brief`：汇总素材，包括新裁决、待定事项（急的在前）、额度、花费和交付记录。
+  - Dyro 只记录声明，不验证身份，也拦不住不经过 Dyro 的花费。
+- 新增 `dyro env status/claim/release`：共享环境租约，在 `dyro.toml` 的 `[environments.<id>]` 里声明仓库和触发分支（fnmatch）。
+  - `claim` 会拒绝别的线仍在期限内的仓库，除非加 `--take-over`。
+  - 没换的仓库停在别的线的版本时也会拒绝，除非加 `--accept-mixed`。
+  - 填了测试配置改动，就必须填回滚办法。
+- `line push`、`line merge --push`、`line sync --push`、跨线合并的 `--push`、`task merge --push` 推送会触发部署的分支时，开发线必须持有对应仓库的租约，否则在任何推送之前拒绝。普通 `git push` 和旧版 Dyro 客户端不受这项检查约束。
+- `dyro.toml` 新增可选的 `[coord] timezone`（IANA 时区名）。多个会话跨时区记账时用它统一按哪一周计算。
+
 ## 0.7.20 - 2026-11-25
 
 对使用者的影响：失败或不再继续的任务不再永久挡住开发线退役；子线可以改挂父线；退役能自动存档脏改动和线根目录资料，并删掉退役后的空目录。**行为变化**：`dyro task close` 关闭 failed 任务时，worktree 有未提交改动会被拒绝（之前直接丢弃），需要加 `--archive-to <目录>`。新增的任务状态 `abandoned` 写入后，旧版客户端读到会报状态非法，同一工作区的客户端需要一起升级。

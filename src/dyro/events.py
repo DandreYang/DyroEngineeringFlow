@@ -39,6 +39,7 @@ EVENT_KINDS = frozenset(
         "board",
         "signal",
         "host_seed",
+        "coord",
     }
 )
 DEFAULT_EVENT_LIMIT = 50
