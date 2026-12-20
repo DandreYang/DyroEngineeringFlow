@@ -476,7 +476,7 @@ dyro --dry-run task run API-101
 | `hotfix create` | 명시적 프로덕션 기준으로 hotfix 라인 생성. |
 | `changeset create/list/verify` | 다중 저장소 배포를 구성하는 깨끗한 정확한 Git head 고정 및 검증. |
 | `coord set/show/ask/decide/decisions/quota/spend/settle/void/balance/brief` | 선택형 워크스페이스 조율 기록: 현재 조율자, 사용자 결정(원문과 기록자 해석 분리), 주간 한도와 지출, 정기 요약 자료. Dyro는 주장만 기록하며 신원을 검증하거나 Dyro 밖의 지출을 막지 않습니다. |
-| `env status/claim/release` | `[environments.<id>]`에 선언하는 선택형 공유 환경 임대. 라인이 임대를 보유하지 않으면 Dyro는 트리거 브랜치 push를 거부하고, 다른 저장소가 다른 라인 버전에 남아 있으면 경고합니다. |
+| `env status/claim/release/push/probe` | `[environments.<id>]`에 선언하는 선택형 공유 환경 임대. 라인이 임대를 보유하지 않으면 Dyro는 트리거 브랜치 push를 거부하고, 다른 저장소가 다른 라인 버전에 남아 있으면 경고합니다. `push`는 임대한 저장소를 설정된 `push_branch`로 push하고, `probe`는 설정된 명령으로 실제 배포된 커밋을 읽어 옵니다. |
 | `config get/set` / `agent list/add/test` / `open` | 공통 정책·adapter 안전 관리, 실행 파일 검증, 올바른 개발 라인에서 agent 열기. |
 | `task create/list/board/status/next/graph/explain/attempts/binding` | 작업 매니페스트·상태, 그래프 컴파일/검증, 스케줄 설명, provenance, 정확한 검토 바인딩. |
 | `task run/answer/gates/review/signoff` | 작업 실행, 질문 해결, 게이트, 독립 검토, 필요 시 외부 sign-off. |
