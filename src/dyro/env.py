@@ -71,6 +71,7 @@ def _rows(config: Config) -> list[dict[str, object]]:
         valid = isinstance(repos, dict) if row["type"] == "claim" else isinstance(repos, list)
         if row["type"] == "push":
             valid = valid and isinstance(row["commits"], dict)
+        valid = valid and isinstance(row.get("refs", {}), dict)
         try:
             if row["type"] == "claim":
                 datetime.fromisoformat(str(row["until"]))
@@ -83,20 +84,25 @@ def _rows(config: Config) -> list[dict[str, object]]:
 
 def _slots(rows: list[dict[str, object]], env_id: str) -> dict[str, dict[str, object]]:
     """Fold claims, pushes and releases.  ``claimed_commit`` is the line's
-    branch tip when it claimed; ``pushed_commit`` is what ``env push`` sent.
+    branch tip when it claimed, or the commit of the ``ref`` it named;
+    ``pushed_commit`` is what ``env push`` sent.
     What the environment actually runs is read only by ``probe``."""
     slots: dict[str, dict[str, object]] = {}
     for row in rows:
         if row.get("env") != env_id:
             continue
         if row.get("type") == "claim":
+            refs = dict(row.get("refs", {}))
             for repo, commit in dict(row["repos"]).items():
                 previous = slots.get(repo)
                 # Renewing keeps what this line already pushed: the environment still runs it.
-                kept = previous if previous is not None and previous["line"] == row["line"] else {}
+                # A named ref says something else runs there now.
+                same_line = previous is not None and previous["line"] == row["line"]
+                kept = previous if same_line and repo not in refs else {}
                 slots[repo] = {
                     "line": row["line"],
                     "claimed_commit": commit,
+                    "ref": refs.get(repo, ""),
                     "since": row["at"],
                     "until": row["until"],
                     "purpose": row["purpose"],
@@ -169,6 +175,16 @@ def _line_tip(config: Config, line, repo: str) -> str:
     ).stdout.strip()
 
 
+def _ref_commit(config: Config, line, repo: str, ref: str) -> str:
+    from .workspace import line_repository_path
+
+    path = line_repository_path(config, line, repo)
+    result = git_read(path, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    if result.code != 0:
+        raise CoordError(f"{repo} 里找不到 {ref}；请先 fetch，远端分支写成 origin/<分支>")
+    return result.stdout.strip()
+
+
 def claim(
     config: Config,
     env_id: str,
@@ -182,13 +198,16 @@ def claim(
     rollback: str = "",
     accept_mixed: bool = False,
     take_over: bool = False,
+    refs: Mapping[str, str] | None = None,
     clock: Clock | None = None,
     dry_run: bool = False,
 ) -> dict[str, object]:
     """Lease repository slots of one environment for one line.
 
     Refuses a slot another line still holds unless ``take_over``.  Refuses to
-    leave a slot on another line's version unless ``accept_mixed``.
+    leave a slot on another line's version unless ``accept_mixed``.  ``refs``
+    names, per repository, the branch or commit that is really deployed when it
+    is not the line's own branch.
     """
     from .workspace import get_line
 
@@ -203,6 +222,10 @@ def claim(
     absent = [repo for repo in repos if repo not in target.repositories]
     if absent:
         raise CoordError(f"开发线 {target.id} 不含这些仓库：{', '.join(absent)}")
+    refs = {repo: _text(ref, f"{repo} 的 --ref") for repo, ref in (refs or {}).items()}
+    stray = [repo for repo in refs if repo not in repos]
+    if stray:
+        raise CoordError(f"--ref 只能写这次登记的仓库，多了：{', '.join(stray)}")
     if isinstance(hours, bool) or not isinstance(hours, int) or not 1 <= hours <= MAX_LEASE_HOURS:
         raise CoordError(f"租约时长必须是 1 到 {MAX_LEASE_HOURS} 小时")
     config_change = _text(config_change, "测试配置改动", required=False)
@@ -211,7 +234,11 @@ def claim(
         "type": "claim",
         "env": env.id,
         "line": target.id,
-        "repos": {repo: _line_tip(config, target, repo) for repo in repos},
+        "repos": {
+            repo: _ref_commit(config, target, repo, refs[repo]) if repo in refs else _line_tip(config, target, repo)
+            for repo in repos
+        },
+        "refs": refs,
         "purpose": _text(purpose, "用途"),
         "config_change": config_change,
         "rollback": rollback,
