@@ -250,6 +250,45 @@ class EnvPushTests(EnvCase):
         report = json.loads(out.getvalue().split("\n", 1)[1])
         self.assertEqual([item["result"] for item in report["repositories"]], ["unknown"])
 
+    def test_claim_ref_records_the_deployed_branch_instead_of_the_line_tip(self) -> None:
+        self._claim("alpha", ["api"], accept_mixed=True)
+        tip = env.push(self.config, "staging", line="alpha", by="lead", clock=at(NOW))["commits"]["api"]
+        repo = self.root / "repositories/api"
+        fix = git_out("commit-tree", "-p", "main", "-m", "fix: hot", "main^{tree}", cwd=repo)
+        shell("git", "branch", "hotfix/one", fix, cwd=repo)
+        self._deployed(f"build-{fix[:10]}")
+
+        def state() -> tuple[str, str]:
+            slot = env.env_status(self.config, "staging", clock=at(NOW))[0]["repositories"][0]["slot"]
+            probed = env.probe(self.config, "staging", repositories=["api"], clock=at(NOW))["repositories"][0]
+            return slot["ref"], probed["result"]
+
+        self.assertEqual(state(), ("", "mismatch"))
+        # The named branch wins over what this line pushed earlier.
+        record = self._claim("alpha", ["api"], accept_mixed=True, refs={"api": "hotfix/one"})
+        self.assertEqual((record["repos"], record["refs"]), ({"api": fix}, {"api": "hotfix/one"}))
+        self.assertEqual(state(), ("hotfix/one", "match"))
+        # Claiming again without a ref goes back to the line's own tip.
+        self.assertEqual(self._claim("alpha", ["api"], accept_mixed=True)["repos"], {"api": tip})
+        self.assertEqual(state(), ("", "mismatch"))
+
+        log = (self.root / ".dyro/coord/env.jsonl").read_text(encoding="utf-8")
+        for refs, message in (
+            ({"web": "main"}, "web"),
+            ({"api": "hotfix/ghost"}, "hotfix/ghost"),
+            ({"api": "--all"}, "--all"),
+        ):
+            with self.subTest(refs=refs), self.assertRaisesRegex(DyroError, message):
+                self._claim("alpha", ["api"], accept_mixed=True, refs=refs)
+        self.assertEqual((self.root / ".dyro/coord/env.jsonl").read_text(encoding="utf-8"), log)
+
+        out = StringIO()
+        with redirect_stdout(out):
+            main(["--root", str(self.root), "env", "claim", "staging", "--line", "alpha", "--repos", "api",
+                  "--ref", "api=hotfix/one", "--hours", "4", "--purpose", "test", "--accept-mixed", "--by", "lead", "--yes"])
+            main(["--root", str(self.root), "env", "status", "staging"])
+        self.assertEqual(out.getvalue().count(f"{fix[:10]}（hotfix/one）"), 2)
+
     def test_push_rows_stay_readable_by_previous_release(self) -> None:
         self._claim("alpha", ["api"], accept_mixed=True)
         env.push(self.config, "staging", line="alpha", by="lead", clock=at(NOW))

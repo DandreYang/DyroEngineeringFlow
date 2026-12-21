@@ -51,6 +51,14 @@ dyro env release staging --line web-redesign --by lead --yes
 
 `claim` 记下的"登记版本"，是开发线在登记那一刻的分支 tip，不是环境里实际在跑的版本：登记之后又提交了新内容再推送，这里不会更新。同一条线再登记一次，就刷新版本和期限。用 `env push` 推送后会另记"推送版本"；环境里实际在跑的版本用 `env probe` 读回。
 
+部署的不是开发线自己的分支时（比如热修分支），用 `--ref` 写明，登记版本就取那个分支或提交：
+
+```bash
+dyro env claim staging --line web-redesign --repos api --ref api=hotfix/login --hours 4 --purpose "热修验证" --by lead --yes
+```
+
+`--ref` 按仓库写，可以重复；分支名在本地仓库里解析，远端分支写成 `origin/<分支>`，Dyro 不会替你 fetch。它只改登记的版本，不影响 `env push`：`env push` 推送的始终是开发线分支。写了 `--ref` 的仓库不再沿用之前的推送版本；下次不带 `--ref` 登记，就回到开发线分支的 tip。
+
 接管（`--take-over`）会等正在进行的 Dyro 推送结束后再写入。租约释放或过期后，仓库可以被别人登记；但环境里仍然是最后推送的那个版本，所以混用检查认的是最后登记的线。
 
 ### 推送与读回

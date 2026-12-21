@@ -97,9 +97,10 @@ def _env_text(items: list[dict[str, object]]) -> str:
             if slot is None:
                 parts.append(f"  {entry['repository']}：{state}，当前版本未知")
                 continue
+            ref = f"（{slot['ref']}）" if slot["ref"] else ""
             pushed = f" · 推送版本 {str(slot['pushed_commit'])[:10]}" if slot.get("pushed_commit") else ""
             parts.append(
-                f"  {entry['repository']}：{state} · {slot['line']} 登记版本 {str(slot['claimed_commit'])[:10]}{pushed}"
+                f"  {entry['repository']}：{state} · {slot['line']} 登记版本 {str(slot['claimed_commit'])[:10]}{ref}{pushed}"
                 f" · {slot['since']} 至 {slot['until']} · {slot['purpose']}"
             )
             if slot.get("config_change"):
@@ -350,6 +351,8 @@ def cmd_env_status(args: argparse.Namespace) -> None:
 
 
 def cmd_env_claim(args: argparse.Namespace) -> None:
+    from .cli import _repository_assignments
+
     config = _context(args, "登记共享环境租约")
     record = env.claim(
         config,
@@ -362,12 +365,17 @@ def cmd_env_claim(args: argparse.Namespace) -> None:
         rollback=args.rollback,
         accept_mixed=args.accept_mixed,
         take_over=args.take_over,
+        refs=_repository_assignments(args.ref, "--ref"),
         by=args.by,
         dry_run=args.dry_run,
     )
+    refs = dict(record["refs"])
     lines = [
         f"{record['line']} 持有 {record['env']} 至 {record['until']}："
-        + "、".join(f"{repo} {str(commit)[:10]}" for repo, commit in dict(record["repos"]).items())
+        + "、".join(
+            f"{repo} {str(commit)[:10]}" + (f"（{refs[repo]}）" if repo in refs else "")
+            for repo, commit in dict(record["repos"]).items()
+        )
     ]
     if record["took_over"]:
         lines.append("接管了：" + "、".join(record["took_over"]))
@@ -437,6 +445,12 @@ def register_env(sub: argparse._SubParsersAction) -> None:
     item.add_argument("env")
     item.add_argument("--line", required=True)
     item.add_argument("--repos", action="append", required=True, help="这次换的仓库，逗号分隔；没列的仓库保持原样")
+    item.add_argument(
+        "--ref",
+        action="append",
+        metavar="REPOSITORY=REF",
+        help="实际部署的不是开发线分支时（如热修分支），写明该仓库的分支或提交；可重复",
+    )
     item.add_argument("--hours", type=int, required=True, help="预计占用小时数（1 到 168）")
     item.add_argument("--purpose", required=True)
     item.add_argument("--config-change", default="", help="测试配置改动；填了就必须填 --rollback")
